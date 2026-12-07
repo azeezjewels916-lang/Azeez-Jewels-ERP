@@ -229,8 +229,9 @@ export const InvoicePrint: React.FC<InvoicePrintProps> = ({
         const totalPaid = (paymentMethods || []).reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
         const discountAmount = discount !== undefined && discount > 0
           ? discount
-          : (totals.discount || (totalPaid > 0 && totalPaid < totals.grandTotal ? (totals.grandTotal - totalPaid) : 0));
+          : (totals.discount || 0);
         const netGrandTotal = Math.max(0, totals.grandTotal - (discountAmount > 0 ? discountAmount : 0));
+        const balanceDue = Math.max(0, netGrandTotal - totalPaid);
 
         return (
           <div className="grid grid-cols-2 gap-4 mb-4">
@@ -249,6 +250,12 @@ export const InvoicePrint: React.FC<InvoicePrintProps> = ({
                         </div>
                       );
                     })}
+                    {totalPaid > 0 && balanceDue > 0.01 && (
+                      <div className="flex justify-between items-center text-[10px] pt-1 mt-1 border-t border-charcoal-900 text-red-700 font-bold">
+                        <span className="uppercase">Balance Due</span>
+                        <span className="font-mono">₹ {balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

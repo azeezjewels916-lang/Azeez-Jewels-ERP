@@ -410,8 +410,9 @@ export const SilverBillPrint: React.FC<SilverBillPrintProps> = ({
             const totalPaid = (paymentMethods || []).reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
             const discountAmount = discount !== undefined && discount > 0
               ? discount
-              : (totals.discount || (totalPaid > 0 && totalPaid < totalVal ? (totalVal - totalPaid) : 0));
+              : (totals.discount || 0);
             const netFinalTotal = Math.max(0, totalVal - (discountAmount > 0 ? discountAmount : 0));
+            const balanceDue = Math.max(0, netFinalTotal - totalPaid);
 
             // Exchange & Return Value calculated on ACTUAL amount paid by customer after discount
             const actualAmt = netFinalTotal > 0 ? netFinalTotal : totalVal;
@@ -484,6 +485,13 @@ export const SilverBillPrint: React.FC<SilverBillPrintProps> = ({
                     <div className="totals-row font-bold">
                       <span>PAID ({paymentMethods && paymentMethods.length > 0 ? paymentMethods.map(p => p.type.toUpperCase()).join(', ') : 'CASH'})</span>
                       <span className="font-mono">₹ {totalPaid.toLocaleString()}</span>
+                    </div>
+                  )}
+
+                  {totalPaid > 0 && balanceDue > 0.01 && (
+                    <div className="totals-row font-bold text-red-600">
+                      <span>BALANCE</span>
+                      <span className="font-mono">₹ {balanceDue.toLocaleString()}</span>
                     </div>
                   )}
                 </div>

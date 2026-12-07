@@ -161,6 +161,13 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
           });
         }
 
+        // Handle Discount
+        if (bill.discount && parseFloat(bill.discount) > 0) {
+          setDiscountInput(bill.discount.toString());
+        } else {
+          setDiscountInput('');
+        }
+
         // Handle Payments
         if (bill.payment_method) {
           try {
@@ -591,13 +598,9 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
 
     const grandTotalBeforeDiscount = saleType === 'GST' ? preGstTotal + gstAmount : preGstTotal;
 
-    // Calculate discount (manual or auto when paid < grand total)
-    const userDiscount = parseFloat(discountInput) || 0;
-    const totalPaidNow = paymentMethods.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
-    const autoDiscount = (userDiscount === 0 && totalPaidNow > 0 && totalPaidNow < grandTotalBeforeDiscount)
-      ? (grandTotalBeforeDiscount - totalPaidNow)
-      : 0;
-    const effectiveDiscount = userDiscount > 0 ? userDiscount : autoDiscount;
+    // Only apply explicit user discount (never auto-convert unpaid partial payments into a discount)
+    const userDiscount = Math.max(0, parseFloat(discountInput) || 0);
+    const effectiveDiscount = userDiscount;
     const grandTotal = Math.max(0, grandTotalBeforeDiscount - effectiveDiscount);
 
     setCalculatedTotals({
@@ -610,11 +613,12 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
       discount: effectiveDiscount
     });
 
-    if (Math.abs(grandTotal - (parseFloat(amountPayableInput) || 0)) > 1) {
-      setAmountPayableInput(grandTotal > 0 ? grandTotal.toFixed(0) : '');
+    const nextPayableStr = grandTotal > 0 ? grandTotal.toFixed(0) : '';
+    if (Math.abs(grandTotal - (parseFloat(amountPayableInput) || 0)) > 0.01 || (grandTotal === 0 && amountPayableInput !== '')) {
+      setAmountPayableInput(nextPayableStr);
     }
 
-  }, [items, oldGoldExchange.total, oldSilverExchange.total, mcValueAdded.total, saleType, discountInput, paymentMethods]);
+  }, [items, oldGoldExchange.total, oldSilverExchange.total, mcValueAdded.total, saleType, discountInput]);
 
   const handleAmountPayableChange = (val: string) => {
     setAmountPayableInput(val);
@@ -627,17 +631,20 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
     const itemsSubtotal = items.reduce((sum, item) => sum + item.line_total, 0);
     const oldGoldValue = oldGoldExchange.total || 0;
     const oldSilverValue = oldSilverExchange.total || 0;
-    const baseTaxableWithoutMc = itemsSubtotal - oldGoldValue - oldSilverValue;
+    const baseTaxableWithoutMc = Math.max(0, itemsSubtotal - oldGoldValue - oldSilverValue);
+    const baseGstWithoutMc = saleType === 'GST' ? roundToWhole(baseTaxableWithoutMc * GST_RATE) : 0;
+    const baseGrandTotalWithoutMc = baseTaxableWithoutMc + baseGstWithoutMc;
 
     let targetTaxable = saleType === 'GST' ? targetAmount / (1 + GST_RATE) : targetAmount;
     const requiredMcTotal = targetTaxable - baseTaxableWithoutMc;
 
     let newMcState = { ...mcValueAdded, total: 0 };
+    let effectiveDiscount = 0;
 
-    if (requiredMcTotal < 0) {
-      // User entered an amount less than subtotal -> automatically compute discount
-      const calculatedDiscount = Math.abs(requiredMcTotal);
-      setDiscountInput(calculatedDiscount > 0 ? calculatedDiscount.toFixed(0) : '');
+    if (targetAmount < baseGrandTotalWithoutMc) {
+      // User entered an amount less than base total -> automatically compute discount
+      effectiveDiscount = roundToWhole(baseGrandTotalWithoutMc - targetAmount);
+      setDiscountInput(effectiveDiscount > 0 ? effectiveDiscount.toString() : '');
       newMcState.total = 0;
     } else if (requiredMcTotal > 0) {
       setDiscountInput('');
@@ -663,7 +670,6 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
     const preGstTotal = baseTaxableWithoutMc + newMcState.total;
     const gstRaw = saleType === 'GST' ? preGstTotal * GST_RATE : 0;
     const gstAmount = roundToWhole(gstRaw);
-    const effectiveDiscount = requiredMcTotal < 0 ? Math.abs(requiredMcTotal) : (parseFloat(discountInput) || 0);
 
     setCalculatedTotals(prev => ({
       ...prev,
@@ -1978,20 +1984,34 @@ export const SalesBill: React.FC<SalesBillProps> = ({ billId, onClearEdit }) => 
             <h4 className="text-xs font-bold uppercase mb-3 flex items-center gap-2"><CreditCard size={14} /> Add Payment</h4>
             <div className="grid grid-cols-2 gap-3 mb-3">
               <Select value={currentPayment.type} onChange={e => setCurrentPayment({ ...currentPayment, type: e.target.value })} options={[{ value: 'cash', label: 'Cash' }, { value: 'upi', label: 'UPI' }, { value: 'card', label: 'Card' }]} />
-              <Input type="number" placeholder="Amount" value={currentPayment.amount} onChange={e => setCurrentPayment({ ...currentPayment, amount: e.target.value })} />
+              <Input
+                type="number"
+                placeholder="Amount"
+                value={currentPayment.amount}
+                onChange={e => setCurrentPayment({ ...currentPayment, amount: e.target.value })}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddPayment();
+                  }
+                }}
+              />
             </div>
-            <Button onClick={handleAddPayment} className="w-full bg-gold-500 text-white shadow-md">Add Payment</Button>
+            <Button type="button" onClick={handleAddPayment} className="w-full bg-gold-500 text-white shadow-md">Add Payment</Button>
           </div>
           {paymentMethods.length > 0 && (
             <div className="border border-gray-200 rounded overflow-hidden">
               <table className="w-full text-xs divide-y divide-gray-100">
-                {paymentMethods.map(p => (<tr key={p.id} className="bg-white"><td className="p-2 font-bold uppercase">{p.type}</td><td className="p-2 text-right font-mono font-bold">{formatCurrency(parseFloat(p.amount))}</td><td className="p-2 text-center w-8"><button onClick={() => handleRemovePayment(p.id)} className="text-gray-400 hover:text-red-500"><X size={14} /></button></td></tr>))}
-                <tr className="bg-gray-50 font-bold border-t"> <td className="p-2">Paid:</td><td className="p-2 text-right">{formatCurrency(totalPaid)}</td><td></td></tr>
+                <tbody className="divide-y divide-gray-100">
+                  {paymentMethods.map(p => (<tr key={p.id} className="bg-white"><td className="p-2 font-bold uppercase">{p.type}</td><td className="p-2 text-right font-mono font-bold">{formatCurrency(parseFloat(p.amount) || 0)}</td><td className="p-2 text-center w-8"><button type="button" onClick={() => handleRemovePayment(p.id)} className="text-gray-400 hover:text-red-500"><X size={14} /></button></td></tr>))}
+                  <tr className="bg-gray-50 font-bold border-t"> <td className="p-2">Paid:</td><td className="p-2 text-right">{formatCurrency(totalPaid)}</td><td></td></tr>
+                </tbody>
               </table>
             </div>
           )}
-          <div className={`p-3 rounded border flex justify-between items-center font-bold uppercase text-xs ${balanceDue > 0 ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
-            <span>{balanceDue > 0.9 ? 'Balance' : 'Complete'}</span><span className="font-mono text-sm">{formatCurrency(Math.max(0, balanceDue))}</span>
+          <div className={`p-3 rounded border flex justify-between items-center font-bold uppercase text-xs ${balanceDue > 0.01 ? 'bg-red-50 text-red-600 border-red-200' : balanceDue < -0.01 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-green-50 text-green-600 border-green-200'}`}>
+            <span>{balanceDue > 0.01 ? 'Balance' : balanceDue < -0.01 ? 'Excess / Change' : 'Complete'}</span>
+            <span className="font-mono text-sm">{formatCurrency(balanceDue > 0.01 ? balanceDue : balanceDue < -0.01 ? Math.abs(balanceDue) : 0)}</span>
           </div>
         </div>
         <div className="p-6 bg-white border-t border-gray-200 space-y-3">

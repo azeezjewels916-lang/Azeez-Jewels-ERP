@@ -260,7 +260,7 @@ export const AllSales: React.FC<AllSalesProps> = ({ onEdit }) => {
           itemsSubtotal: sale.subtotal,
           baseTaxable: sale.subtotal,
           gstAmount: sale.gst_amount,
-          grandTotal: sale.grand_total,
+          grandTotal: (sale.grand_total || 0) + (sale.discount || 0),
           discount: sale.discount || 0
         },
         discount: sale.discount || 0
