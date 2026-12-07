@@ -1,7 +1,7 @@
 -- =======================================================
 -- AZEEZ JEWELS ERP - FULL SUPABASE DATABASE SCHEMA SETUP
--- Copy and paste this script into Supabase SQL Editor:
--- https://supabase.com/dashboard/project/vdhnjmeyvbcbvdreltcb/sql/new
+-- Copy and paste this script into your Supabase SQL Editor:
+-- https://supabase.com/dashboard/project/<YOUR_PROJECT_REF>/sql/new
 -- =======================================================
 
 -- 1. CUSTOMERS TABLE
@@ -167,12 +167,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- SEED DEFAULT ADMIN AND STAFF USERS
-DELETE FROM users WHERE id IN ('admin-001', 'staff-001') OR username IN ('Azeezazmath!123', 'admin', 'admin123');
-INSERT INTO users (id, username, password_hash, role, staff_code, can_edit_bills, can_edit_stock, can_authorize_nongst)
-VALUES 
-  ('admin-001', 'Azeezazmath!123', 'Azeez!20', 'admin', 'ADM01', true, true, true),
-  ('staff-001', 'staff', 'staff123', 'staff', 'STF01', false, false, false);
+-- SEED DEFAULT ADMIN AND STAFF USERS (replace placeholders before running)
+-- INSERT INTO users (id, username, password_hash, role, staff_code, can_edit_bills, can_edit_stock, can_authorize_nongst)
+-- VALUES 
+--   ('admin-001', '<ADMIN_USERNAME>', '<ADMIN_PASSWORD>', 'admin', 'ADM01', true, true, true),
+--   ('staff-001', '<STAFF_USERNAME>', '<STAFF_PASSWORD>', 'staff', 'STF01', false, false, false);
 
 -- DISABLE ROW LEVEL SECURITY (RLS) ON PUBLIC TABLES TO ALLOW API KEY ACCESS
 ALTER TABLE customers DISABLE ROW LEVEL SECURITY;

@@ -2,7 +2,7 @@
 -- AZEEZ JEWELS ERP - DATABASE RESET / CLEAR TRANSACTION & DUMMY DATA SCRIPT
 -- ==============================================================================
 -- Run this in your Supabase SQL Editor:
--- https://supabase.com/dashboard/project/vdhnjmeyvbcbvdreltcb/sql/new
+-- https://supabase.com/dashboard/project/<YOUR_PROJECT_REF>/sql/new
 --
 -- This script:
 -- 1. Adds any missing columns (purity, old_silver_amount, discount).

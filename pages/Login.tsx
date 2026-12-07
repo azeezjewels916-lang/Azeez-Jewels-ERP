@@ -37,33 +37,12 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
     setLoading(true);
     try {
-      // 2. Check default Admin credentials (Strictly Azeezazmath!123 / Azeez!20)
-      const isAdminUser = cleanUser === 'azeezazmath!123';
-      const isAdminPass = cleanPass.toLowerCase() === 'azeez!20';
-
-      if (isAdminUser && isAdminPass) {
-        const adminUser = {
-          id: 'admin-001',
-          username: cleanUser,
-          role: 'admin',
-          authenticated_role: 'admin',
-          staff_code: 'ADM01',
-          can_edit_bills: true,
-          can_edit_stock: true,
-          can_authorize_nongst: true,
-        };
-        localStorage.setItem('user', JSON.stringify(adminUser));
-        toast({ title: 'Admin Access Granted', description: 'Welcome Azmathulla Khan (Full ERP Access Unlocked)' });
-        onLogin();
-        return;
-      }
-
-      // 3. Query Supabase database users table
+      // 2. Authenticate against Supabase database users table (case-insensitive username)
       const { data: user, error } = await supabase
         .from('users')
         .select('*')
-        .eq('username', cleanUser)
-        .single();
+        .ilike('username', cleanUser)
+        .maybeSingle();
 
       if (!error && user && cleanPass === user.password_hash) {
         const userData = {
@@ -83,7 +62,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         return;
       }
 
-      // 4. Default fallback to Staff POS access
+      // 3. Default fallback to Staff POS access
       const staffUser = {
         id: 'staff-001',
         username: cleanUser || 'staff',

@@ -11,6 +11,7 @@ import { Customers } from './pages/Customers';
 import { GoldExchange } from './pages/GoldExchange';
 import { Users } from './pages/Users';
 import { WebsitePage } from './pages/Website';
+import { supabase } from './supabaseClient';
 
 const App: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem('user'));
@@ -40,7 +41,7 @@ const App: React.FC = () => {
     setIsLoggedIn(false);
   };
 
-  const handleToggleRole = () => {
+  const handleToggleRole = async () => {
     if (userRole === 'staff') {
       const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
       // If user originally authenticated as admin, allow direct toggle back
@@ -49,15 +50,24 @@ const App: React.FC = () => {
         return;
       }
 
-      // Prompt staff user for Admin Password
+      // Prompt staff user for Admin Password and verify against Supabase users table
       const enteredPass = window.prompt('Security Lock: Enter Admin Password to access Full ERP:');
-      if (enteredPass === 'Azeez!20') {
+      if (enteredPass === null) return;
+
+      const { data: adminUsers, error } = await supabase
+        .from('users')
+        .select('id, role')
+        .eq('role', 'admin')
+        .eq('password_hash', enteredPass.trim())
+        .limit(1);
+
+      if (!error && adminUsers && adminUsers.length > 0) {
         setUserRole('admin');
         // Temporarily elevate current session role
         storedUser.role = 'admin';
         localStorage.setItem('user', JSON.stringify(storedUser));
         alert('Admin Access Granted: Full ERP Unlocked.');
-      } else if (enteredPass !== null) {
+      } else {
         alert('Access Denied: Incorrect Admin Password.');
       }
     } else {

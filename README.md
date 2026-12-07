@@ -60,7 +60,7 @@ It handles gold/silver trade dynamics, daily multi-purity metal pricing, BIS HUI
 
 ### 🔐 Streamlined Authentication & Role Access
 - **Single-Button Login**: One clean **`SIGN IN TO SYSTEM`** button.
-  - **Admin Login**: Entering Admin credentials (`admin` / `admin123` or DB Admin) unlocks **Full ERP Access**.
+  - **Admin Login**: Entering Admin credentials from the Supabase `users` table unlocks **Full ERP Access**.
   - **Staff POS Mode**: Submitting without credentials automatically opens **Staff Sales Bill POS Mode**.
 - **Role Access Control**: Staff access is strictly restricted to **Sales Bill (`sales-bill`) ONLY** as requested by store management. Admin users maintain full access to all modules, inventory, and hidden GST controls.
 
